@@ -890,8 +890,10 @@ export function PersonnelAlertWorkbench() {
     }
     if (record.workflow_status === 'REJECTED') {
       return (
-        <Tag color="default" icon={<CloseCircleOutlined />}>
-          Đã từ chối ban hành
+        <Tag color="error" icon={<CloseCircleOutlined />}>
+          {record.penalty_delay_months > 0
+            ? `Đã từ chối (Lùi +${record.penalty_delay_months} tháng)`
+            : 'Đã từ chối ban hành'}
         </Tag>
       );
     }
@@ -1263,6 +1265,17 @@ export function PersonnelAlertWorkbench() {
               onClick={() => openDecisionModal(r)}
             >
               Xem / Đính chính QĐ
+            </Button>
+          )}
+
+          {r.workflow_status === 'REJECTED' && (
+            <Button
+              size="small"
+              icon={<RollbackOutlined />}
+              block
+              onClick={() => openRollbackModal(r, 'WAITING')}
+            >
+              Khôi phục về Chờ xử lý
             </Button>
           )}
 

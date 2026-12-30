@@ -254,6 +254,16 @@ def compute_milestone_and_guidance(
         )
 
     if workflow_status == AlertWorkflowStatus.REJECTED:
+        if (alert_obj.penalty_delay_months or 0) > 0:
+            return (
+                days_remaining,
+                "REJECTED",
+                "orange",
+                f"Đã Từ chối đợt này & Lùi kỳ xét +{alert_obj.penalty_delay_months} tháng (Hạn mới: {due_str})",
+                f"Lý do từ chối: {alert_obj.rejection_reason or 'Theo kết luận của Hội đồng xét duyệt.'} (Còn {max(0, days_remaining)} ngày đến kỳ xét lại).",
+                None,
+                False,
+            )
         return (
             days_remaining,
             "REJECTED",
@@ -677,7 +687,17 @@ async def scan_and_sync_alerts(db: AsyncSession, today: Optional[date] = None) -
 
             # Cộng thêm số tháng bị Hội đồng lùi kỳ xét (nếu từng bị từ chối lùi kỳ)
             penalty_m = (alert_obj.penalty_delay_months or 0) if alert_obj else 0
-            final_due = add_months(base_due, delay_months + penalty_m)
+            if alert_obj and penalty_m > 0:
+                # Nếu hồ sơ từng bị bấm Từ chối nhiều lần liên tiếp do lỗi hiển thị cũ (> 12 tháng), chuẩn hóa về 6 tháng và chuyển sang trạng thái REJECTED
+                if penalty_m > 12:
+                    penalty_m = 6
+                    alert_obj.penalty_delay_months = 6
+                final_due = add_months(base_due, delay_months + penalty_m)
+                alert_obj.due_date = final_due
+                if (final_due - today).days > 30 and alert_obj.workflow_status == AlertWorkflowStatus.WAITING:
+                    alert_obj.workflow_status = AlertWorkflowStatus.REJECTED
+            else:
+                final_due = add_months(base_due, delay_months + penalty_m)
             days_left = (final_due - today).days
 
             if days_left <= 90 or alert_obj is not None:
@@ -843,6 +863,18 @@ async def scan_and_sync_alerts(db: AsyncSession, today: Optional[date] = None) -
                     app_obj.retirement_date = retire_date
                     app_obj.remaining_work_months = rem_months
                     app_obj.evaluation_summary = eval_summary
+
+    for a in existing_alerts:
+        if (a.penalty_delay_months or 0) > 0 and a.workflow_status == AlertWorkflowStatus.WAITING:
+            if (a.penalty_delay_months or 0) > 12:
+                a.penalty_delay_months = 6
+                if a.base_due_date:
+                    a.due_date = add_months(
+                        a.base_due_date,
+                        (a.discipline_delay_months or 0) + 6 - (a.early_bonus_months or 0 if a.alert_category == AlertCategory.SALARY_EARLY else 0),
+                    )
+            if (a.due_date - today).days > 30:
+                a.workflow_status = AlertWorkflowStatus.REJECTED
 
     await db.commit()
 

@@ -273,15 +273,18 @@ async def reject_alert_issuance(
     if body.rejection_mode == "DELAY_CYCLE":
         delay_m = max(1, int(body.penalty_delay_months or 6))
         old_due_str = alert_obj.due_date.strftime("%d/%m/%Y")
-        new_due = add_months(alert_obj.due_date, delay_m)
-        alert_obj.penalty_delay_months = (alert_obj.penalty_delay_months or 0) + delay_m
+        base_anchor = alert_obj.base_due_date or alert_obj.due_date
+        disc_m = alert_obj.discipline_delay_months or 0
+        new_due = add_months(base_anchor, disc_m + delay_m)
+        alert_obj.penalty_delay_months = delay_m
         alert_obj.due_date = new_due
         alert_obj.extended_deadline = None
         alert_obj.rejection_reason = reason_clean
-        alert_obj.workflow_status = AlertWorkflowStatus.WAITING
+        alert_obj.workflow_status = AlertWorkflowStatus.REJECTED
         alert_obj.is_manually_adjusted = 1
+        alert_obj.completed_at = datetime.utcnow()
         alert_obj.process_notes = (
-            f"[Từ chối đợt {old_due_str} — Lùi +{delay_m} tháng sang {new_due.strftime('%d/%m/%Y')}]: {reason_clean}"
+            f"[Đã từ chối đợt {old_due_str} — Lùi +{delay_m} tháng sang {new_due.strftime('%d/%m/%Y')}]: {reason_clean}"
         )
         prof.next_promotion_date = new_due
 
@@ -291,7 +294,7 @@ async def reject_alert_issuance(
             action_type="REJECT_DELAY_CYCLE",
             action_label=f"Từ chối xét đợt này & Lùi kỳ xét thêm +{delay_m} tháng (Hạn mới: {new_due.strftime('%d/%m/%Y')})",
             from_status=old_status,
-            to_status=AlertWorkflowStatus.WAITING,
+            to_status=AlertWorkflowStatus.REJECTED,
             reason=reason_clean,
         )
     else:
@@ -367,6 +370,19 @@ async def rollback_or_hold_alert(
     alert_obj.process_notes = body.reason.strip()
     if body.target_status == AlertWorkflowStatus.ON_HOLD:
         alert_obj.extension_reason = body.reason.strip()
+    elif old_status == AlertWorkflowStatus.REJECTED and body.target_status in (
+        AlertWorkflowStatus.WAITING,
+        AlertWorkflowStatus.IN_PROGRESS,
+        AlertWorkflowStatus.PENDING_DECISION,
+    ):
+        # Khôi phục hồ sơ đã từ chối về lại kỳ xét ban đầu
+        alert_obj.penalty_delay_months = 0
+        alert_obj.rejection_reason = None
+        alert_obj.completed_at = None
+        if alert_obj.base_due_date:
+            alert_obj.due_date = add_months(
+                alert_obj.base_due_date, alert_obj.discipline_delay_months or 0
+            )
 
     label_map = {
         AlertWorkflowStatus.IN_PROGRESS: "Trả lại Bước 2 (Đang lập hồ sơ) để rà soát / bổ sung",
