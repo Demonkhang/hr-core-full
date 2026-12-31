@@ -14,6 +14,7 @@ router = APIRouter()
 async def receive_attendance_summary(
     body: dict = Body(...),
     db: AsyncSession = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     month = body.get("month")
     summaries = body.get("summaries", [])

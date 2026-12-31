@@ -23,10 +23,12 @@ export default defineConfig({
     host: true,
     port: 5174,
     strictPort: false,
-    watch: {
-      usePolling: true,
-      interval: 1000,
-    },
+    watch: isInsideDocker
+      ? {
+          usePolling: true,
+          interval: 1000,
+        }
+      : undefined,
     proxy: {
       '/api/hr': {
         target: hrProxyTarget,
@@ -36,6 +38,18 @@ export default defineConfig({
       '/api': {
         target: calendarProxyTarget,
         changeOrigin: true,
+      },
+    },
+  },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          vendor: ['react', 'react-dom', 'react-router-dom'],
+          antd: ['antd', '@ant-design/icons'],
+          charts: ['recharts'],
+          xlsx: ['xlsx'],
+        },
       },
     },
   },

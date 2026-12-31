@@ -1,3 +1,4 @@
+import asyncio
 from typing import Optional, List
 from datetime import date
 from fastapi import APIRouter, Depends, Query
@@ -73,10 +74,15 @@ async def get_calendar(
 
     auth_token = current_user.get("_token", "")
     emp_ids = list(set(str(s.employee_id) for s in schedules))
-    emp_map = await hr_client.get_employees_batch(emp_ids, token=auth_token) if emp_ids else {}
-
     wp_ids = list(set(str(s.workplace_id) for s in schedules if s.workplace_id))
-    wp_data = await hr_client.get_workplaces_batch(wp_ids, token=auth_token) if wp_ids else {}
+
+    async def _empty_dict() -> dict:
+        return {}
+
+    emp_map, wp_data = await asyncio.gather(
+        hr_client.get_employees_batch(emp_ids, token=auth_token) if emp_ids else _empty_dict(),
+        hr_client.get_workplaces_batch(wp_ids, token=auth_token) if wp_ids else _empty_dict(),
+    )
     wp_map = {wid: data.get("name", "") for wid, data in wp_data.items()}
 
     cells_dict = {}

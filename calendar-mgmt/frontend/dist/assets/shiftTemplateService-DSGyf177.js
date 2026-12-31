@@ -1,0 +1,1 @@
+import{a as t,A as e}from"./index-CNI93exN.js";const n={async list(){return(await t.get(e.SHIFT_TEMPLATES)).data},async create(a){return(await t.post(e.SHIFT_TEMPLATES,a)).data},async update(a,s){return(await t.put(e.SHIFT_TEMPLATE(a),s)).data},async deactivate(a){await t.delete(e.SHIFT_TEMPLATE(a))}};export{n as s};

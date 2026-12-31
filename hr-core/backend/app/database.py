@@ -1,4 +1,5 @@
 import logging
+import os
 import re
 import socket
 from urllib.parse import urlparse
@@ -39,7 +40,7 @@ class _ParamMaskingSQLLogger(logging.LoggerAdapter):
 
 
 def _configure_sql_logger() -> None:
-    if not settings.ENVIRONMENT == "development":
+    if settings.ENVIRONMENT != "development" or os.getenv("SQL_DEBUG", "").lower() != "true":
         return
     sa_logger = logging.getLogger("sqlalchemy.engine")
     if any(
@@ -60,6 +61,10 @@ engine = create_async_engine(
     _resolve_reachable_db_url(settings.DATABASE_URL, [5432, 5433]),
     echo=False,
     echo_pool=False,
+    pool_size=20,
+    max_overflow=10,
+    pool_pre_ping=True,
+    pool_recycle=1800,
 )
 
 _configure_sql_logger()

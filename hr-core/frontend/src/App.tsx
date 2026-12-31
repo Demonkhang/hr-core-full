@@ -1,28 +1,29 @@
-import { useEffect } from 'react';
+import { Suspense, lazy, useEffect } from 'react';
 import { Routes, Route, Navigate, useNavigate } from 'react-router-dom';
+import { Spin } from 'antd';
 import { AppLayout } from '@/components/Layout/AppLayout';
 import { ProtectedRoute } from '@/components/Common/ProtectedRoute';
 import { PermissionRoute } from '@/components/Common/PermissionRoute';
 import { LoginPage } from '@/pages/LoginPage';
-import { Dashboard } from '@/pages/Dashboard';
-import { EmployeeList } from '@/pages/Employees/EmployeeList';
-import { EmployeeInactiveList } from '@/pages/Employees/EmployeeInactiveList';
-import { EmployeeDetail } from '@/pages/Employees/EmployeeDetail';
 
-import { BaseSalaryConfigPage } from '@/pages/Settings/BaseSalaryConfigPage';
-import { DepartmentList } from '@/pages/Departments/DepartmentList';
-import { WorkplaceList } from '@/pages/Workplaces/WorkplaceList';
-import { PositionList } from '@/pages/Positions/PositionList';
-import { JobPositionList } from '@/pages/JobPositions/JobPositionList';
-import { UserList } from '@/pages/Users/UserList';
-import { WorkplaceDetail } from '@/pages/Workplaces/WorkplaceDetail';
-import { AuditLogList } from '@/pages/Audit/AuditLogList';
-import { ContractList } from '@/pages/Contracts/ContractList';
-import { PersonnelProfileList } from '@/pages/PersonnelProfiles/PersonnelProfileList';
-import { PersonnelProfileDetail } from '@/pages/PersonnelProfiles/PersonnelProfileDetail';
-import { PersonnelAlertWorkbench } from '@/pages/PersonnelAlerts/PersonnelAlertWorkbench';
-import { SpecialistMobilePortal } from '@/pages/MobileEss/SpecialistMobilePortal';
-import { SystemUserGuidePage } from '@/pages/UserGuide/SystemUserGuidePage';
+const Dashboard = lazy(() => import('@/pages/Dashboard').then((m) => ({ default: m.Dashboard })));
+const EmployeeList = lazy(() => import('@/pages/Employees/EmployeeList').then((m) => ({ default: m.EmployeeList })));
+const EmployeeInactiveList = lazy(() => import('@/pages/Employees/EmployeeInactiveList').then((m) => ({ default: m.EmployeeInactiveList })));
+const EmployeeDetail = lazy(() => import('@/pages/Employees/EmployeeDetail').then((m) => ({ default: m.EmployeeDetail })));
+const BaseSalaryConfigPage = lazy(() => import('@/pages/Settings/BaseSalaryConfigPage').then((m) => ({ default: m.BaseSalaryConfigPage })));
+const DepartmentList = lazy(() => import('@/pages/Departments/DepartmentList').then((m) => ({ default: m.DepartmentList })));
+const WorkplaceList = lazy(() => import('@/pages/Workplaces/WorkplaceList').then((m) => ({ default: m.WorkplaceList })));
+const PositionList = lazy(() => import('@/pages/Positions/PositionList').then((m) => ({ default: m.PositionList })));
+const JobPositionList = lazy(() => import('@/pages/JobPositions/JobPositionList').then((m) => ({ default: m.JobPositionList })));
+const UserList = lazy(() => import('@/pages/Users/UserList').then((m) => ({ default: m.UserList })));
+const WorkplaceDetail = lazy(() => import('@/pages/Workplaces/WorkplaceDetail').then((m) => ({ default: m.WorkplaceDetail })));
+const AuditLogList = lazy(() => import('@/pages/Audit/AuditLogList').then((m) => ({ default: m.AuditLogList })));
+const ContractList = lazy(() => import('@/pages/Contracts/ContractList').then((m) => ({ default: m.ContractList })));
+const PersonnelProfileList = lazy(() => import('@/pages/PersonnelProfiles/PersonnelProfileList').then((m) => ({ default: m.PersonnelProfileList })));
+const PersonnelProfileDetail = lazy(() => import('@/pages/PersonnelProfiles/PersonnelProfileDetail').then((m) => ({ default: m.PersonnelProfileDetail })));
+const PersonnelAlertWorkbench = lazy(() => import('@/pages/PersonnelAlerts/PersonnelAlertWorkbench').then((m) => ({ default: m.PersonnelAlertWorkbench })));
+const SpecialistMobilePortal = lazy(() => import('@/pages/MobileEss/SpecialistMobilePortal').then((m) => ({ default: m.SpecialistMobilePortal })));
+const SystemUserGuidePage = lazy(() => import('@/pages/UserGuide/SystemUserGuidePage').then((m) => ({ default: m.SystemUserGuidePage })));
 
 
 
@@ -57,7 +58,14 @@ function App() {
 
 
   return (
-    <Routes>
+    <Suspense
+      fallback={
+        <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '60vh' }}>
+          <Spin size="large" />
+        </div>
+      }
+    >
+      <Routes>
       <Route path={ROUTES.LOGIN} element={<LoginPage />} />
       <Route
         path={ROUTES.HOME}
@@ -240,7 +248,8 @@ function App() {
       />
       <Route path="*" element={<Navigate to={ROUTES.HOME} replace />} />
 
-    </Routes>
+      </Routes>
+    </Suspense>
   );
 }
 

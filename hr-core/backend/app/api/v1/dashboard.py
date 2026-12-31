@@ -1,4 +1,5 @@
 import logging
+import time
 from typing import Optional, List
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -10,6 +11,10 @@ from app.services import dashboard_service
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
+
+_DASHBOARD_CACHE: dict[tuple, tuple[float, dict]] = {}
+_DASHBOARD_CACHE_TTL = 30.0
+_DASHBOARD_CACHE_MAX = 128
 
 
 @router.get("/dashboard")
@@ -25,6 +30,18 @@ async def get_dashboard(
 ):
     scope_filter = get_scope_filter(perms, current_user)
     effective_departments = [scope_filter["department_id"]] if scope_filter["department_id"] else department_id
+
+    cache_key = (
+        tuple(sorted(effective_departments)) if effective_departments else (),
+        capacity_filter,
+        qual_source or 'auto',
+        action_type,
+        include_empty,
+    )
+    now = time.monotonic()
+    cached = _DASHBOARD_CACHE.get(cache_key)
+    if cached and (now - cached[0]) < _DASHBOARD_CACHE_TTL:
+        return cached[1]
 
     try:
         stats = await dashboard_service.get_dashboard_stats(db, department_ids=effective_departments)
@@ -68,7 +85,7 @@ async def get_dashboard(
         logger.exception("Error loading recent hires")
         recent_hires = []
 
-    return {
+    payload = {
         "stats": stats,
         "department_distribution": dept_dist,
         "workplace_distribution": wp_dist,
@@ -77,3 +94,7 @@ async def get_dashboard(
         "recent_activities": recent_activities,
         "recent_hires": recent_hires,
     }
+    if len(_DASHBOARD_CACHE) >= _DASHBOARD_CACHE_MAX:
+        _DASHBOARD_CACHE.clear()
+    _DASHBOARD_CACHE[cache_key] = (time.monotonic(), payload)
+    return payload

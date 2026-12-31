@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta, timezone
+import time
 from uuid import UUID
 from app.core.exceptions import UnauthorizedError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -17,17 +18,52 @@ from app.core.constants import RESPONSE_MESSAGES, TokenType
 
 _DUMMY_HASH = hash_password("timing_attack_mitigation_dummy")
 
+# Brute-force protection: track consecutive failed logins per username
+_LOGIN_FAILURES: dict[str, tuple[int, float]] = {}
+_MAX_FAILED_ATTEMPTS = 5
+_LOCKOUT_SECONDS = 15 * 60
+
+
+def _is_account_locked(username: str) -> bool:
+    entry = _LOGIN_FAILURES.get(username)
+    if not entry:
+        return False
+    count, locked_until = entry
+    if locked_until and time.monotonic() < locked_until:
+        return True
+    if locked_until and time.monotonic() >= locked_until:
+        _LOGIN_FAILURES.pop(username, None)
+    return False
+
+
+def _record_failed_login(username: str) -> None:
+    if len(_LOGIN_FAILURES) > 5000:
+        _LOGIN_FAILURES.clear()
+    count, _ = _LOGIN_FAILURES.get(username, (0, 0.0))
+    count += 1
+    locked_until = time.monotonic() + _LOCKOUT_SECONDS if count >= _MAX_FAILED_ATTEMPTS else 0.0
+    _LOGIN_FAILURES[username] = (count, locked_until)
+
+
+def _clear_failed_login(username: str) -> None:
+    _LOGIN_FAILURES.pop(username, None)
+
 
 async def authenticate_user(db: AsyncSession, username: str, password: str) -> User:
+    if _is_account_locked(username):
+        raise UnauthorizedError(detail="Tài khoản tạm thời bị khóa do đăng nhập sai nhiều lần. Vui lòng thử lại sau 15 phút.")
     result = await db.execute(select(User).where(User.username == username))
     user = result.scalar_one_or_none()
     if not user:
         verify_password(password, _DUMMY_HASH)
+        _record_failed_login(username)
         raise UnauthorizedError(detail=RESPONSE_MESSAGES["INVALID_CREDENTIALS"])
     if not verify_password(password, user.hashed_password):
+        _record_failed_login(username)
         raise UnauthorizedError(detail=RESPONSE_MESSAGES["INVALID_CREDENTIALS"])
     if not user.is_active:
         raise UnauthorizedError(detail=RESPONSE_MESSAGES["ACCOUNT_DISABLED"])
+    _clear_failed_login(username)
     return user
 
 

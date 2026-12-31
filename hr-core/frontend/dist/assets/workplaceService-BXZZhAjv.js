@@ -1,0 +1,1 @@
+import{a as t,A as e}from"./index-CsjteYpB.js";const c={async list(a){return(await t.get(e.WORKPLACES,{params:a})).data},async get(a){return(await t.get(e.WORKPLACE(a))).data},async create(a){return(await t.post(e.WORKPLACES,a)).data},async update(a,s){return(await t.put(e.WORKPLACE(a),s)).data},async deactivate(a){await t.delete(e.WORKPLACE(a))}};export{c as w};

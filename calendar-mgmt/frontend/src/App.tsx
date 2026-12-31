@@ -1,27 +1,29 @@
-import { useEffect } from 'react';
+import { Suspense, lazy, useEffect } from 'react';
 import { Routes, Route, Navigate, useNavigate } from 'react-router-dom';
+import { Spin } from 'antd';
 import { setAccessToken, setRefreshToken } from '@/store/tokenManager';
 import { AppLayout } from '@/components/Layout/AppLayout';
 import { ProtectedRoute } from '@/components/Common/ProtectedRoute';
 import { PermissionRoute } from '@/components/Common/PermissionRoute';
 import { ErrorBoundary } from '@/components/Common/ErrorBoundary';
 import { LoginPage } from '@/pages/LoginPage';
-import { Dashboard } from '@/pages/Dashboard';
-import { SchedulePage } from '@/pages/Schedules/SchedulePage';
-import { EmployeeSchedulePage } from '@/pages/Schedules/EmployeeSchedulePage';
-import { ScheduleApproval } from '@/pages/Schedules/ScheduleApproval';
-import { ShiftTemplateList } from '@/pages/ShiftTemplates/ShiftTemplateList';
-import { LeaveRegistrationList } from '@/pages/LeaveRegistrations/LeaveRegistrationList';
-import { OvertimeRegistrationList } from '@/pages/OvertimeRegistrations/OvertimeRegistrationList';
-import { OvertimeHistory } from '@/pages/OvertimeRegistrations/OvertimeHistory';
-import { OvertimeStatistics } from '@/pages/OvertimeRegistrations/OvertimeStatistics';
-import { MeetingList } from '@/pages/Meetings/MeetingList';
-import { MeetingHistory } from '@/pages/Meetings/MeetingHistory';
-import { LeaveHistory } from '@/pages/LeaveRegistrations/LeaveHistory';
-import { LeaveStatistics } from '@/pages/LeaveRegistrations/LeaveStatistics';
-import { MonthlyReport } from '@/pages/Reports/MonthlyReport';
-import { DepartmentScheduleReport } from '@/pages/Reports/DepartmentScheduleReport';
-import { PermissionManagement } from '@/pages/Permissions/PermissionManagement';
+
+const Dashboard = lazy(() => import('@/pages/Dashboard').then((m) => ({ default: m.Dashboard })));
+const SchedulePage = lazy(() => import('@/pages/Schedules/SchedulePage').then((m) => ({ default: m.SchedulePage })));
+const EmployeeSchedulePage = lazy(() => import('@/pages/Schedules/EmployeeSchedulePage').then((m) => ({ default: m.EmployeeSchedulePage })));
+const ScheduleApproval = lazy(() => import('@/pages/Schedules/ScheduleApproval').then((m) => ({ default: m.ScheduleApproval })));
+const ShiftTemplateList = lazy(() => import('@/pages/ShiftTemplates/ShiftTemplateList').then((m) => ({ default: m.ShiftTemplateList })));
+const LeaveRegistrationList = lazy(() => import('@/pages/LeaveRegistrations/LeaveRegistrationList').then((m) => ({ default: m.LeaveRegistrationList })));
+const OvertimeRegistrationList = lazy(() => import('@/pages/OvertimeRegistrations/OvertimeRegistrationList').then((m) => ({ default: m.OvertimeRegistrationList })));
+const OvertimeHistory = lazy(() => import('@/pages/OvertimeRegistrations/OvertimeHistory').then((m) => ({ default: m.OvertimeHistory })));
+const OvertimeStatistics = lazy(() => import('@/pages/OvertimeRegistrations/OvertimeStatistics').then((m) => ({ default: m.OvertimeStatistics })));
+const MeetingList = lazy(() => import('@/pages/Meetings/MeetingList').then((m) => ({ default: m.MeetingList })));
+const MeetingHistory = lazy(() => import('@/pages/Meetings/MeetingHistory').then((m) => ({ default: m.MeetingHistory })));
+const LeaveHistory = lazy(() => import('@/pages/LeaveRegistrations/LeaveHistory').then((m) => ({ default: m.LeaveHistory })));
+const LeaveStatistics = lazy(() => import('@/pages/LeaveRegistrations/LeaveStatistics').then((m) => ({ default: m.LeaveStatistics })));
+const MonthlyReport = lazy(() => import('@/pages/Reports/MonthlyReport').then((m) => ({ default: m.MonthlyReport })));
+const DepartmentScheduleReport = lazy(() => import('@/pages/Reports/DepartmentScheduleReport').then((m) => ({ default: m.DepartmentScheduleReport })));
+const PermissionManagement = lazy(() => import('@/pages/Permissions/PermissionManagement').then((m) => ({ default: m.PermissionManagement })));
 import { ROUTES } from '@/utils/constants';
 
 function consumeSsoTokensFromUrl() {
@@ -52,7 +54,14 @@ function App() {
 
 
   return (
-    <Routes>
+    <Suspense
+      fallback={
+        <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '60vh' }}>
+          <Spin size="large" />
+        </div>
+      }
+    >
+      <Routes>
       <Route path={ROUTES.LOGIN} element={<LoginPage />} />
       <Route
         path={ROUTES.HOME}
@@ -215,7 +224,8 @@ function App() {
         }
       />
       <Route path="*" element={<Navigate to={ROUTES.HOME} />} />
-    </Routes>
+      </Routes>
+    </Suspense>
   );
 }
 

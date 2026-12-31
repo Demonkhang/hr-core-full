@@ -21,6 +21,7 @@ class HRClient:
         self._client = httpx.AsyncClient(timeout=timeout)
         self._cache: dict = {}
         self._cache_ttl: int = 300  # 5 minutes
+        self._cache_max_size: int = 2000
 
     async def _request(self, method: str, path: str, **kwargs) -> httpx.Response:
         candidates = [self.base_url] + [u for u in self._fallback_urls if u != self.base_url]
@@ -46,7 +47,17 @@ class HRClient:
         return None
 
     def _cache_set(self, key: str, data: dict) -> None:
-        self._cache[key] = {"data": data, "ts": time.time()}
+        now = time.time()
+        if len(self._cache) >= self._cache_max_size:
+            expired = [k for k, v in self._cache.items() if now - v["ts"] >= self._cache_ttl]
+            for k in expired:
+                del self._cache[k]
+            if len(self._cache) >= self._cache_max_size:
+                # Evict oldest 20% entries to keep cache bounded
+                oldest = sorted(self._cache.items(), key=lambda item: item[1]["ts"])[: self._cache_max_size // 5]
+                for k, _ in oldest:
+                    del self._cache[k]
+        self._cache[key] = {"data": data, "ts": now}
 
     def clear_cache(self, key: Optional[str] = None) -> None:
         if key:

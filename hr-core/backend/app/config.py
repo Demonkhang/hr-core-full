@@ -15,6 +15,7 @@ class Settings(BaseSettings):
     DATABASE_URL: str = "postgresql+asyncpg://postgres:postgres@localhost:5432/mbs_hr"
 
     SECRET_KEY: str
+    INTERNAL_SERVICE_SECRET: str = ""
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
 
@@ -34,8 +35,12 @@ class Settings(BaseSettings):
 
     @field_validator("SECRET_KEY")
     @classmethod
-    def validate_secret_key(cls, v: str) -> str:
+    def validate_secret_key(cls, v: str, info) -> str:
         weak_keys = {"change-me", "secret", "changeme", "default", "test", "dev", "your-secret-key"}
+        sample_keys = {
+            "mbs-shared-secret-key-change-in-production-32chars!!",
+            "dev-secret-key-at-least-32-characters-long!!",
+        }
         if not v or len(v) < 32:
             raise ValueError(
                 "SECRET_KEY phải có ít nhất 32 ký tự. Hãy tạo key bằng: "
@@ -44,6 +49,11 @@ class Settings(BaseSettings):
         if v.lower() in weak_keys:
             raise ValueError(
                 f"SECRET_KEY '{v}' quá yếu/đoán được. Hãy dùng giá trị ngẫu nhiên."
+            )
+        env = (info.data.get("ENVIRONMENT") or os.getenv("ENVIRONMENT", "development")).lower()
+        if env == "production" and v in sample_keys:
+            raise ValueError(
+                "Không được sử dụng SECRET_KEY mẫu mặc định trong môi trường production."
             )
         return v
 

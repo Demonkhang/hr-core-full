@@ -1,9 +1,23 @@
-from fastapi import APIRouter, Depends, Request, Query
+import hashlib
+import hmac
+from fastapi import APIRouter, Depends, Header, Query
 from typing import Optional
 from sqlalchemy.ext.asyncio import AsyncSession
+from app.config import settings
+from app.core.exceptions import UnauthorizedError
 from app.database import get_db
 from app.api.deps import get_current_user
 from app.clients.hr_client import hr_client
+
+
+def _verify_internal_token(x_internal_service_token: Optional[str] = Header(None)) -> None:
+    expected = settings.INTERNAL_SERVICE_SECRET or hmac.new(
+        settings.SECRET_KEY.encode("utf-8"),
+        b"mbs-internal-service-v1",
+        hashlib.sha256,
+    ).hexdigest()
+    if not x_internal_service_token or not hmac.compare_digest(x_internal_service_token, expected):
+        raise UnauthorizedError(detail="Invalid internal service token")
 
 
 router = APIRouter()
@@ -93,7 +107,10 @@ async def proxy_get_workplace(
 
 
 @router.post("/internal/clear-cache")
-async def internal_clear_cache(key: Optional[str] = Query(None)):
+async def internal_clear_cache(
+    key: Optional[str] = Query(None),
+    _: None = Depends(_verify_internal_token),
+):
     hr_client.clear_cache(key)
     return {"status": "ok", "message": "Cache cleared successfully"}
 
@@ -102,6 +119,7 @@ async def internal_clear_cache(key: Optional[str] = Query(None)):
 async def internal_offboard_employee(
     body: dict,
     db: AsyncSession = Depends(get_db),
+    _: None = Depends(_verify_internal_token),
 ):
     employee_id = body.get("employee_id")
     if not employee_id:
